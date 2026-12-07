@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "topic": "Subscription Model",
+  "slug": "subscription-model",
+  "created": "2026-12-06",
+  "domains": [
+    {
+      "name": "Reading your own list",
+      "slug": "reading-your-own-list",
+      "concepts": [
+        {
+          "name": "A signed-in user checks an empty list",
+          "slug": "a-signed-in-user-checks-an-empty-list",
+          "status": "in_progress",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 1,
+          "last_explained": "2026-12-06",
+          "last_practiced": null,
+          "details": [
+            "GET /api/v1/subscriptions/user/:id. Follow the caller, account ID, token, authorize, getUserSubscriptions, owner filter and empty result."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Starting the application",
+      "slug": "starting-the-application",
+      "concepts": [
+        {
+          "name": "Start scripts and settings",
+          "slug": "start-scripts-and-settings",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "package.json, package-lock.json, app.js and config/env.js. Map runtime dependencies to imports and distinguish development tools."
+          ]
+        },
+        {
+          "name": "Receiving a request",
+          "slug": "receiving-a-request",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "GET / in app.js. Follow the parsers, arcjetMiddleware, route groups, errorMiddleware and the order of app.listen and connectToDatabase."
+          ]
+        },
+        {
+          "name": "Arcjet and error responses",
+          "slug": "arcjet-and-error-responses",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "config/acrjet.js, middlewares/arcjet.middleware.js and middlewares/error.middleware.js. Trace protect, permitted and denied decisions and error translation."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Accounts and the database",
+      "slug": "accounts-and-the-database",
+      "concepts": [
+        {
+          "name": "How MongoDB stores a User",
+          "slug": "how-mongodb-stores-a-user",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "database/mongodb.js and models/user.model.js. Trace name, email, password, _id, __v, createdAt and updatedAt. Inspect field rules, defaults and declared indexes, readers and writers, and sample documents before and after sign-up."
+          ]
+        },
+        {
+          "name": "Creating an account",
+          "slug": "creating-an-account",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "POST /api/v1/auth/sign-up -> signUp. Duplicate email, password hashing, transaction, token and response fields."
+          ]
+        },
+        {
+          "name": "Signing in and proving identity",
+          "slug": "signing-in-and-proving-identity",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "POST /api/v1/auth/sign-in -> signIn. Bearer token verification in authorize. The sign-out declaration is commented out."
+          ]
+        },
+        {
+          "name": "Reading user records",
+          "slug": "reading-user-records",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "GET /api/v1/users -> getUsers. GET /api/v1/users/:id -> authorize and getUser. Compare fields returned and account access checks."
+          ]
+        },
+        {
+          "name": "User route placeholders",
+          "slug": "user-route-placeholders",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "POST /api/v1/users, PUT /api/v1/users/:id and DELETE /api/v1/users/:id return titles."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions and renewal dates",
+      "slug": "subscriptions-and-renewal-dates",
+      "concepts": [
+        {
+          "name": "How MongoDB stores a Subscription",
+          "slug": "how-mongodb-stores-a-subscription",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "models/subscription.model.js. Trace name, price, currency, frequency, category, paymentMethod, status, startDate, renewalDate, user, _id, __v, createdAt and updatedAt. Inspect field rules, defaults, indexes, reference to User, readers and writers, and before/after documents."
+          ]
+        },
+        {
+          "name": "Adding a subscription",
+          "slug": "adding-a-subscription",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "POST /api/v1/subscriptions -> authorize and createSubscription. Save the owner, request reminder work, return subscription and workflowRunId. Compare storage before and after a failed trigger or repeated submission."
+          ]
+        },
+        {
+          "name": "Subscription dates and states",
+          "slug": "subscription-dates-and-states",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "Follow active, cancelled and expired values, supplied status, pre-save date calculation, expiry on save, and behavior as time passes. Check which operations can actually change a record."
+          ]
+        },
+        {
+          "name": "Subscription route placeholders and matching order",
+          "slug": "subscription-route-placeholders-and-matching-order",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "GET /api/v1/subscriptions, GET /api/v1/subscriptions/:id, PUT /api/v1/subscriptions/:id, DELETE /api/v1/subscriptions/:id and PUT /api/v1/subscriptions/:id/cancel return titles.",
+            "GET /api/v1/subscriptions/upcoming-renewals is declared after GET /api/v1/subscriptions/:id."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reminder scheduling and email",
+      "slug": "reminder-scheduling-and-email",
+      "concepts": [
+        {
+          "name": "Starting and receiving a reminder workflow",
+          "slug": "starting-and-receiving-a-reminder-workflow",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "config/upstash.js and workflowClient.trigger use Upstash Workflow/QStash. Trace the outbound request, retries setting and inbound POST /api/v1/workflows/subscription/reminder -> sendReminders."
+          ]
+        },
+        {
+          "name": "Waiting until a reminder date",
+          "slug": "waiting-until-a-reminder-date",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "fetchSubscription, sleepUntilReminder and triggerReminder. Follow the 7, 5, 2 and 1 day steps, missing or inactive subscriptions, past dates, unconditional calls, duplicate and late deliveries."
+          ]
+        },
+        {
+          "name": "Preparing and sending mail",
+          "slug": "preparing-and-sending-mail",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "sendReminderEmail, emailTemplates, generateEmailTemplate, Nodemailer and Gmail. Inspect format spelling, asynchronous completion and delivery failures. Distinguish attempted work from observed delivery."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rebuilding and testing",
+      "slug": "rebuilding-and-testing",
+      "concepts": [
+        {
+          "name": "One working piece at a time",
+          "slug": "one-working-piece-at-a-time",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "Proposed build sequence: welcome response, MongoDB connection, User, sign-up and sign-in, owner-scoped subscriptions, reminder scheduling, mail delivery, request protection and failure tests. Identify prerequisites and a pass/fail check for each piece."
+          ]
+        },
+        {
+          "name": "Evidence of project history",
+          "slug": "evidence-of-project-history",
+          "status": "unexplored",
+          "confidence": 0,
+          "practice_count": 0,
+          "explain_count": 0,
+          "last_explained": null,
+          "last_practiced": null,
+          "details": [
+            "This copy has no Git metadata or project migration files. Historical implementation order and deployed database state are unverified."
+          ]
+        }
+      ]
+    }
+  ]
+}
