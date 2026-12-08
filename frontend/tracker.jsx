@@ -1,3 +1,4 @@
+import { scheduleState } from '../utils/renewal-schedule.js';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -47,17 +48,32 @@ function dateInput(value) {
 function Dashboard({ items, onSubmit, onRemove, busy }) {
   const [editing, setEditing] = useState(null);
   const editor = React.useRef(null);
+  const [preview, setPreview] = useState('');
+  function previewSchedule(event) {
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    if (!fields.startDate || !fields.endDate || fields.endDate < fields.startDate) {
+      setPreview('');
+      return;
+    }
+    const { renewalDate } = scheduleState({
+      ...fields,
+      startDate: fields.startDate + 'T00:00:00+05:30',
+      endDate: fields.endDate + 'T00:00:00+05:30',
+    });
+    setPreview(renewalDate ? 'Next renewal: ' + dateInput(renewalDate) : 'No upcoming renewal within these dates.');
+  }
   function edit(item) {
+    setPreview('');
     setEditing(item);
     editor.current.open = true;
     editor.current.scrollIntoView({ block: 'start' });
   }
-  const subscriptions = items?.slice().sort((a, b) => new Date(a.renewalDate) - new Date(b.renewalDate));
+  const subscriptions = items?.slice().sort((a, b) => (a.renewalDate ? Date.parse(a.renewalDate) : Infinity) - (b.renewalDate ? Date.parse(b.renewalDate) : Infinity));
   return <section>
     <div className="heading"><h1>Your subscriptions</h1>{items && <span>{items.length} tracked</span>}</div>
     <details className="card" ref={editor}>
       <summary>{editing ? 'Edit subscription' : 'Add a subscription'}</summary>
-      <form key={editing?._id || 'new'} onSubmit={event => onSubmit(event, editing?._id, () => setEditing(null))}>
+      <form key={editing?._id || 'new'} onChange={previewSchedule} onSubmit={event => onSubmit(event, editing?._id, () => { setEditing(null); setPreview(''); })}>
         <label>Subscription name<input name="name" defaultValue={editing?.name} required minLength="2" maxLength="100" placeholder="e.g. Spotify" /></label>
         <div className="pair">
           <label>Price<input type="number" name="price" defaultValue={editing?.price} min="0" step="0.01" required /></label>
@@ -70,10 +86,11 @@ function Dashboard({ items, onSubmit, onRemove, busy }) {
         <label>Payment method<input name="paymentMethod" defaultValue={editing?.paymentMethod} required placeholder="e.g. Credit card" /></label>
         <div className="pair">
           <label>Start date<input name="startDate" defaultValue={dateInput(editing?.startDate)} type="date" required /></label>
-          <label>Next renewal<input name="renewalDate" defaultValue={dateInput(editing?.renewalDate)} type="date" required /></label>
+          <label>End date<input name="endDate" defaultValue={dateInput(editing?.endDate)} type="date" required /></label>
         </div>
+        {preview && <small role="status">{preview}</small>}
         <button className="primary" disabled={busy || !items}>{editing ? 'Save changes' : 'Save subscription'}</button>
-        {editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); editor.current.open = false; }}>Cancel edit</button>}
+        {editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); setPreview(''); editor.current.open = false; }}>Cancel edit</button>}
       </form>
     </details>
     <div id="list">
@@ -83,13 +100,13 @@ function Dashboard({ items, onSubmit, onRemove, busy }) {
         const date = new Date(item.renewalDate).toLocaleDateString(undefined, { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
         return <article key={item._id}>
           <div className="identity"><span className="monogram" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</span><div><h2>{item.name}</h2><small>{item.category}</small></div></div>
-          <div className="amount"><strong>{price}</strong><small>{item.frequency}</small></div><div className="renewal"><small>Renewal date</small><time dateTime={item.renewalDate}>{date}</time></div><span className="status" data-status={item.status}>{item.status}</span><div className="actions">
+          <div className="amount"><strong>{price}</strong><small>{item.frequency}</small></div><div className="renewal"><small>Next renewal</small>{item.renewalDate ? <time dateTime={item.renewalDate}>{date}</time> : <span>No further renewals</span>}{item.endDate && <small>Ends {dateInput(item.endDate)}</small>}</div><span className="status" data-status={item.status}>{item.status}</span><div className="actions">
           <button disabled={busy} onClick={() => edit(item)}>Edit</button>
           <form onSubmit={event => {
             event.preventDefault();
             if (window.confirm('Remove ' + item.name + '?')) {
               onRemove(event, item._id, () => {
-                if (editing?._id === item._id) setEditing(null);
+                if (editing?._id === item._id) { setEditing(null); setPreview(''); }
               });
             }
           }}>
@@ -158,9 +175,9 @@ function App() {
 
   function saveSubscription(event, id, done) {
     return submit(event, async (body, form) => {
-      if (body.renewalDate <= body.startDate) throw new Error('Choose a renewal date after the start date.');
+      if (body.endDate < body.startDate) throw new Error('Choose an end date on or after the start date.');
       body.startDate += 'T00:00:00+05:30';
-      body.renewalDate += 'T00:00:00+05:30';
+      body.endDate += 'T00:00:00+05:30';
       const { subscription } = await api(id ? 'subscriptions/' + id : 'subscriptions', { body, token: session.token, method: id ? 'PUT' : 'POST' });
       setItems(current => id ? current.map(item => item._id === id ? subscription : item) : [...current, subscription]);
       form.reset();

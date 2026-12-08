@@ -1,3 +1,4 @@
+import { scheduleState } from '../utils/renewal-schedule.js';
 import mongoose from 'mongoose';
 
 const subscriptionSchema = new mongoose.Schema({
@@ -22,6 +23,7 @@ const subscriptionSchema = new mongoose.Schema({
   },
   frequency: {
     type: String,
+    required: function () { return Boolean(this.endDate); },
     enum: ['daily', 'weekly', 'monthly', 'yearly'],
   },
   category: {
@@ -42,16 +44,19 @@ const subscriptionSchema = new mongoose.Schema({
   startDate: {
     type: Date,
     required: true,
+  },
+  endDate: {
+    type: Date,
     validate: {
-      validator: (value) => value <= new Date(),
-      message: 'Start date must be in the past',
-    }
+      validator: function (value) { return value && value >= this.startDate; },
+      message: 'End date must be on or after the start date',
+    },
   },
   renewalDate: {
     type: Date,
     validate: {
       validator: function (value) {
-        return value > this.startDate;
+        return value == null || value > this.startDate;
       },
       message: 'Renewal date must be after the start date',
     }
@@ -67,8 +72,13 @@ const subscriptionSchema = new mongoose.Schema({
 subscriptionSchema.index({ status: 1, renewalDate: 1 });
 
 
+subscriptionSchema.pre('validate', function () {
+  if (this.endDate && this.startDate) this.set(scheduleState(this));
+});
+
 // Auto-calculate renewal date if missing.
 subscriptionSchema.pre('save', function (next) {
+  if (this.endDate) return next();
   if(!this.renewalDate) {
     const renewalPeriods = {
       daily: 1,

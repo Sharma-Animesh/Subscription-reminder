@@ -1,3 +1,4 @@
+import { scheduleState } from '../utils/renewal-schedule.js';
 import Subscription from '../models/subscription.model.js'
 
 export const createSubscription = async (req, res, next) => {
@@ -24,7 +25,10 @@ export const getUserSubscriptions = async (req, res, next) => {
       throw error;
     }
 
-    const subscriptions = await Subscription.find({ user: req.params.id });
+    const subscriptions = await Subscription.find({ user: req.params.id }).lean();
+    for (const item of subscriptions) {
+      if (item.endDate) Object.assign(item, scheduleState(item));
+    }
 
     res.status(200).json({ success: true, data: subscriptions });
   } catch (e) {
@@ -38,7 +42,7 @@ export async function updateSubscription(req, res, next) {
     const subscription = await Subscription.findOne({ _id: req.params.id, user: req.user._id });
     if (!subscription) return res.status(404).json({ error: 'Subscription not found' });
 
-    const fields = ['name', 'price', 'currency', 'frequency', 'category', 'paymentMethod', 'startDate', 'renewalDate'];
+    const fields = ['name', 'price', 'currency', 'frequency', 'category', 'paymentMethod', 'startDate', 'renewalDate', 'endDate'];
     for (const field of fields) {
       if (Object.hasOwn(req.body, field)) subscription.set(field, req.body[field]);
     }

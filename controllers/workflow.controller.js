@@ -1,3 +1,4 @@
+import { scheduleState } from '../utils/renewal-schedule.js';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc.js';
 import timezone from 'dayjs/plugin/timezone.js';
@@ -11,6 +12,18 @@ export async function runDailyReminders() {
   const today = dayjs().tz('Asia/Kolkata').startOf('day');
   let sent = 0;
   let failed = 0;
+
+  // Recalculate from the original start so missed runs never shift the cadence.
+  const recurring = Subscription.find({
+    status: 'active', endDate: { $type: 'date' },
+    $or: [{ renewalDate: { $lt: today.add(1, 'day').toDate() } }, { endDate: { $lt: today.toDate() } }],
+  }).select('startDate endDate frequency status renewalDate').lean().cursor();
+  for await (const item of recurring) {
+    await Subscription.updateOne({
+      _id: item._id, startDate: item.startDate, endDate: item.endDate,
+      frequency: item.frequency, status: item.status, renewalDate: item.renewalDate,
+    }, { $set: scheduleState(item, today.toDate()) });
+  }
 
   for (const days of [7, 5, 2, 1]) {
     const start = today.add(days, 'day');
