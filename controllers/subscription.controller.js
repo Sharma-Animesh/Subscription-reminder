@@ -1,4 +1,3 @@
-import { scheduleState } from '../utils/renewal-schedule.js';
 import Subscription from '../models/subscription.model.js'
 
 export const createSubscription = async (req, res, next) => {
@@ -26,10 +25,6 @@ export const getUserSubscriptions = async (req, res, next) => {
     }
 
     const subscriptions = await Subscription.find({ user: req.params.id }).lean();
-    for (const item of subscriptions) {
-      if (item.endDate) Object.assign(item, scheduleState(item));
-    }
-
     res.status(200).json({ success: true, data: subscriptions });
   } catch (e) {
     next(e);

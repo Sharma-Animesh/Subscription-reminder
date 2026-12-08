@@ -1,4 +1,4 @@
-import { scheduleState } from '../utils/renewal-schedule.js';
+import { followingRenewal, scheduleState } from '../utils/renewal-schedule.js';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -55,15 +55,23 @@ function Dashboard({ items, onSubmit, onRemove, busy }) {
       setPreview('');
       return;
     }
-    const { renewalDate } = scheduleState({
+    const schedule = {
       ...fields,
       startDate: fields.startDate + 'T00:00:00+05:30',
       endDate: fields.endDate + 'T00:00:00+05:30',
-    });
-    setPreview(renewalDate ? 'Next renewal: ' + dateInput(renewalDate) : 'No upcoming renewal within these dates.');
+      renewalAnchor: fields.overrideDate ? fields.overrideDate + 'T00:00:00+05:30' : editing?.renewalAnchor,
+    };
+    const sameSchedule = editing && fields.startDate === dateInput(editing.startDate)
+      && fields.endDate === dateInput(editing.endDate) && fields.frequency === editing.frequency;
+    if (!fields.overrideDate && !sameSchedule) schedule.renewalAnchor = undefined;
+    schedule.renewalDate = fields.overrideDate ? schedule.renewalAnchor : sameSchedule ? editing.renewalDate
+      : scheduleState(schedule, new Date(Date.now() - 86400000)).renewalDate;
+    const following = followingRenewal(schedule);
+    setPreview(schedule.renewalDate ? 'Next: ' + dateInput(schedule.renewalDate) + ' · Following: ' + (dateInput(following) || 'None within this period') : 'No upcoming renewal within these dates.');
+
   }
   function edit(item) {
-    setPreview('');
+    setPreview('Next: ' + (dateInput(item.renewalDate) || 'None') + ' · Following: ' + (dateInput(followingRenewal(item)) || 'None within this period'));
     setEditing(item);
     editor.current.open = true;
     editor.current.scrollIntoView({ block: 'start' });
@@ -88,6 +96,7 @@ function Dashboard({ items, onSubmit, onRemove, busy }) {
           <label>Start date<input name="startDate" defaultValue={dateInput(editing?.startDate)} type="date" required /></label>
           <label>End date<input name="endDate" defaultValue={dateInput(editing?.endDate)} type="date" required /></label>
         </div>
+        <label>Change next renewal (optional)<input name="overrideDate" type="date" min={dateInput(new Date())} /></label>
         {preview && <small role="status">{preview}</small>}
         <button className="primary" disabled={busy || !items}>{editing ? 'Save changes' : 'Save subscription'}</button>
         {editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); setPreview(''); editor.current.open = false; }}>Cancel edit</button>}
@@ -98,9 +107,10 @@ function Dashboard({ items, onSubmit, onRemove, busy }) {
       {subscriptions?.map(item => {
         const price = new Intl.NumberFormat(undefined, { style: 'currency', currency: item.currency }).format(item.price);
         const date = new Date(item.renewalDate).toLocaleDateString(undefined, { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+        const following = followingRenewal(item);
         return <article key={item._id}>
           <div className="identity"><span className="monogram" aria-hidden="true">{item.name.slice(0, 1).toUpperCase()}</span><div><h2>{item.name}</h2><small>{item.category}</small></div></div>
-          <div className="amount"><strong>{price}</strong><small>{item.frequency}</small></div><div className="renewal"><small>Next renewal</small>{item.renewalDate ? <time dateTime={item.renewalDate}>{date}</time> : <span>No further renewals</span>}{item.endDate && <small>Ends {dateInput(item.endDate)}</small>}</div><span className="status" data-status={item.status}>{item.status}</span><div className="actions">
+          <div className="amount"><strong>{price}</strong><small>{item.frequency}</small></div><div className="renewal"><small>Next renewal</small>{item.renewalDate ? <time dateTime={item.renewalDate}>{date}</time> : <span>No further renewals</span>}{item.endDate && <small>Following renewal: {dateInput(following) || 'None within this period'}</small>}{item.endDate && <small>Ends {dateInput(item.endDate)}</small>}</div><span className="status" data-status={item.status}>{item.status}</span><div className="actions">
           <button disabled={busy} onClick={() => edit(item)}>Edit</button>
           <form onSubmit={event => {
             event.preventDefault();
@@ -149,6 +159,33 @@ function App() {
     return () => controller.abort();
   }, [session]);
 
+  useEffect(() => {
+    if (!session || busy) return;
+    const controller = new AbortController();
+    let pending = false;
+    async function refresh() {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const data = await api('subscriptions/user/' + encodeURIComponent(session.id), {
+          token: session.token, signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setItems(data);
+      } catch (error) {
+        if (!controller.signal.aborted && error.status === 401) signOut();
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [session, busy]);
+
   async function submit(event, action) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -176,6 +213,11 @@ function App() {
   function saveSubscription(event, id, done) {
     return submit(event, async (body, form) => {
       if (body.endDate < body.startDate) throw new Error('Choose an end date on or after the start date.');
+      if (body.overrideDate) {
+        if (body.overrideDate <= body.startDate || body.overrideDate > body.endDate) throw new Error('Choose a renewal after the start date and on or before the end date.');
+        body.renewalDate = body.overrideDate + 'T00:00:00+05:30';
+      }
+      delete body.overrideDate;
       body.startDate += 'T00:00:00+05:30';
       body.endDate += 'T00:00:00+05:30';
       const { subscription } = await api(id ? 'subscriptions/' + id : 'subscriptions', { body, token: session.token, method: id ? 'PUT' : 'POST' });

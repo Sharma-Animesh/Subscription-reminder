@@ -23,7 +23,7 @@ export const generateEmailTemplate = ({
             <td style="padding: 40px 30px;">                
                 <p style="font-size: 16px; margin-bottom: 25px;">Hello <strong style="color: #4a90e2;">${escapeHtml(userName)}</strong>,</p>
                 
-                <p style="font-size: 16px; margin-bottom: 25px;">Your <strong>${escapeHtml(subscriptionName)}</strong> subscription is set to renew on <strong style="color: #4a90e2;">${escapeHtml(renewalDate)}</strong> (${daysLeft} days from today).</p>
+                <p style="font-size: 16px; margin-bottom: 25px;">Your <strong>${escapeHtml(subscriptionName)}</strong> subscription has a renewal date of <strong style="color: #4a90e2;">${escapeHtml(renewalDate)}</strong> ${daysLeft === 0 ? '(scheduled renewal)' : '(' + daysLeft + (daysLeft === 1 ? ' day' : ' days') + ' from today)'}.</p>
                 
                 <table cellpadding="15" cellspacing="0" border="0" width="100%" style="background-color: #f0f7ff; border-radius: 10px; margin-bottom: 25px;">
                     <tr>
@@ -54,6 +54,11 @@ export const generateEmailTemplate = ({
 `;
 
 export const emailTemplates = [
+  {
+    label: 'renewal notice',
+    generateSubject: data => 'Renewal notice: ' + data.subscriptionName + ' · ' + data.renewalDate,
+    generateBody: data => generateEmailTemplate({ ...data, daysLeft: 0 }),
+  },
   {
     label: "7 days before reminder",
     generateSubject: (data) =>

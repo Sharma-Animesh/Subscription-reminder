@@ -13,24 +13,18 @@ export async function runDailyReminders() {
   let sent = 0;
   let failed = 0;
 
-  // Recalculate from the original start so missed runs never shift the cadence.
-  const recurring = Subscription.find({
-    status: 'active', endDate: { $type: 'date' },
-    $or: [{ renewalDate: { $lt: today.add(1, 'day').toDate() } }, { endDate: { $lt: today.toDate() } }],
-  }).select('startDate endDate frequency status renewalDate').lean().cursor();
-  for await (const item of recurring) {
-    await Subscription.updateOne({
-      _id: item._id, startDate: item.startDate, endDate: item.endDate,
-      frequency: item.frequency, status: item.status, renewalDate: item.renewalDate,
-    }, { $set: scheduleState(item, today.toDate()) });
-  }
+  await Subscription.updateMany({
+    status: 'active', endDate: { $lt: today.toDate() }, renewalDate: null,
+  }, { $set: { status: 'expired' } });
 
-  for (const days of [7, 5, 2, 1]) {
+  for (const days of [0, 7, 5, 2, 1]) {
     const start = today.add(days, 'day');
-    const due = Subscription.find({
-      status: 'active',
-      renewalDate: { $gte: start.toDate(), $lt: start.add(1, 'day').toDate() },
-    }).select('_id renewalDate').lean().cursor();
+    // Retry overdue renewal notices after downtime or an unsuccessful send.
+    const range = days === 0 ? { $type: 'date', $lt: today.add(1, 'day').toDate() }
+      : { $gte: start.toDate(), $lt: start.add(1, 'day').toDate() };
+    const filter = { status: 'active', renewalDate: range };
+    if (days === 0) filter.endDate = { $type: 'date' };
+    const due = Subscription.find(filter).select('_id renewalDate').lean().cursor();
 
     for await (const entry of due) {
       const key = entry.renewalDate.toISOString() + '/' + days;
@@ -39,7 +33,7 @@ export async function runDailyReminders() {
       const claimed = await Subscription.findOneAndUpdate({
         ...eligible,
         $or: [{ reminderLease: null }, { reminderLease: { $lte: new Date() } }],
-      }, { $set: { reminderLease: lease } }).populate('user', 'name email').lean();
+      }, { $set: { reminderLease: lease } }, { new: true }).populate('user', 'name email').lean();
 
       if (!claimed) {
         // An overlapping run may still be sending. Ask QStash to retry if needed.
@@ -50,7 +44,7 @@ export async function runDailyReminders() {
       try {
         await sendReminderEmail({
           to: claimed.user?.email,
-          type: days + ' days before reminder',
+          type: days === 0 ? 'renewal notice' : days + ' days before reminder',
           subscription: claimed,
         });
       } catch {
@@ -58,8 +52,12 @@ export async function runDailyReminders() {
         failed++;
         continue;
       }
-      const result = await Subscription.updateOne(owner, {
-        $set: { lastReminder: key }, $unset: { reminderLease: 1 },
+      const completed = { lastReminder: key };
+      if (days === 0) Object.assign(completed, scheduleState(claimed, today.toDate()));
+      const result = await Subscription.updateOne({
+        ...owner, renewalDate: entry.renewalDate, updatedAt: claimed.updatedAt,
+      }, {
+        $set: completed, $unset: { reminderLease: 1 },
       });
       if (result.modifiedCount) sent++;
       else failed++;

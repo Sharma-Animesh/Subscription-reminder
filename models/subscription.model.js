@@ -52,13 +52,14 @@ const subscriptionSchema = new mongoose.Schema({
       message: 'End date must be on or after the start date',
     },
   },
+  renewalAnchor: Date,
   renewalDate: {
     type: Date,
     validate: {
       validator: function (value) {
-        return value == null || value > this.startDate;
+        return value == null || (value > this.startDate && (!this.endDate || value <= this.endDate));
       },
-      message: 'Renewal date must be after the start date',
+      message: 'Renewal must fall after the start date and within the subscription period',
     }
   },
   user: {
@@ -73,7 +74,16 @@ subscriptionSchema.index({ status: 1, renewalDate: 1 });
 
 
 subscriptionSchema.pre('validate', function () {
-  if (this.endDate && this.startDate) this.set(scheduleState(this));
+  if (!this.endDate || !this.startDate) return;
+  if (this.isModified('renewalDate') && this.renewalDate) {
+    this.renewalAnchor = this.renewalDate;
+    if (this.status !== 'cancelled') this.status = 'active';
+  } else if (this.isNew || ['startDate', 'endDate', 'frequency'].some(field => this.isModified(field))) {
+    if (this.isModified('startDate') || this.isModified('frequency')) this.renewalAnchor = undefined;
+    // Include an occurrence due today until the reminder job confirms the send.
+    const yesterday = new Date(Date.now() - 86400000);
+    this.set(scheduleState(this, yesterday));
+  }
 });
 
 // Auto-calculate renewal date if missing.
